@@ -1,0 +1,53 @@
+# XG-040G-MF UBI OpenWrt 自编译仓库（r39457 / 6.18.67 + OpenClash + Argon）
+
+> 2026-12-18 建立。本目录只含构建所需文件，不含凭据、镜像、日志。
+> GitHub Actions 流水线；构建产物：`openwrt-airoha-an7583-nokia_xg-040g-mf-ubi-squashfs-sysupgrade.itb`（+ preloader/bl31/initramfs-recovery）。
+
+## 锁点（不追新）
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| OpenWrt | commit `b7322004e906c668b195669b495a017eae85dd40`（snapshot r39457，内核 6.18.67，2026-12-17 08:20 CST） | 与官方 snapshot 同源；已含 MF 修复：热敏 402-06/07、RX ring 182、EN8811H LED 786、switch 端口 DTS、I2C 兼容 |
+| luci-app-openclash | `v0.48.002` | 最新稳定；DEPENDS 自动拉 ruby/ruby-yaml/kmod-tun 等 |
+| mihomo 核心 | `v1.19.35`（刷后单独放，**不编入**） | 与 0.48.002 默认 TUN stack `mips` 兼容（1.19.31+）；MD 也未编入 |
+| luci-theme-argon | `v3.2.2` | 已内置 Argon Config；不再安装独立 luci-app-argon-config（3.0 起为空迁移包） |
+
+## 目录
+
+```
+.github/workflows/build.yml          Actions 流水线
+config/nokia_xg-040g-mf-ubi.config   .config 基线
+patches/602-airoha-an7583-kernel-config.append   追加 7 个内核符号（无行号依赖，直接 >>）
+scripts/apply_ramoops.py             ENABLE_RAMOOPS=true 时向 an7583.dtsi 插入 ramoops 节点
+next-files/                          状态页 UI + ACL + 5 个监测脚本
+```
+
+## 与 MD 版的关键差异
+
+1. 目标：`airoha/an7583`，`CONFIG_TARGET_airoha_an7583_DEVICE_nokia_xg-040g-mf-ubi=y`；不需要 600 SkyHigh 补丁（MF 是 GigaDevice，且 6.18 驱动自带 GD5F2GM7UExxG）。
+2. 602 改为“追加”而非 diff 补丁 —— an7583/config-6.18 行号与 an7581 不同，追加无上下文风险。
+3. 601 改为 `scripts/apply_ramoops.py` 幂等插入，且由 env `ENABLE_RAMOOPS` 门控，**默认关闭**（0x9f000000 先在 MF 实机 /proc/iomem 确认）。
+4. 镜像阈值 `FIT_LIMIT_MB=40` 为占位，待 ubinfo 实测 fit 卷 data_bytes 后收紧。
+5. 删包：e2fsprogs、kmod-usb-storage-uas、odhcp6c、odhcpd-ipv6only（均显式 not set 并断言）；USB 网卡驱动 11 个、nano 等全部保留。
+6. 不装 luci-app-argon-config；断言 ruby、ruby-yaml 存在，断言被删包不存在。
+7. 不编入 mihomo 核心：workflow 断言 `openwrt/files/etc/openclash` 不存在。
+8. `owrt-health.sh` 温度列按 MF 温区语义改为 bandgap/GbE/die；`wan-online-led.sh` LED 名兜底查找。
+
+## 刷后（手动，不在镜像内）
+
+- 后台默认 192.168.1.1（OpenWrt 默认）；要改 192.168.5.1 + LAN1(2.5G)=WAN：等官方 snapshot 起来先看 `uci show network` 实际结构，再写 uci-defaults 或 LuCI 设置。
+- OpenClash 核心：把 `mihomo-linux-arm64-v1.19.35.gz` 解压为 `clash_meta` 放到 `/etc/openclash/core/clash_meta`（chmod 755），或在 LuCI「版本更新」下载；**不要**在「配置管理」页上传内核文件（v0.48.002 已知 bug #5352）。若日志报 `invalid tun stack`，把协议栈改 `mixed`（issue #5361）。
+- 看门狗：MD 上 airoha-wdt max 28s 导致 procd 退到 24s；MF 待 `ubus call system watchdog` 实测，必要时 rc.local 设 20s。
+
+## 已知风险与对策（2026-12-18 二轮全网检索）
+
+- **Argon v3.2.2 的依赖被 defconfig 自动拉入**：`wget-ssl`、`coreutils`、`coreutils-timeout`、`flock`、`jsonfilter`、`ucode-mod-math`（v3.2.x 起为壁纸功能所需）。workflow 已加断言。
+- **NAND/SNFI 长期稳定性**：恩山 2026-11-21 帖反馈 MD（SkyHigh 颗粒）长期运行偶发位翻转，指向 Airoha SNFI 控制器 dirmap/连续读的驱动缺陷。本快照已含 `029-05…029-15` 系列 spi-airoha/SNFI 修复（含 0xff 填充写入、dirmap 统一等）；MF 为 GigaDevice GD5F2GM7UE 且开源驱动自带支持；仍需上机看 dmesg/UBI 告警、保留整片备份。
+- **性能预期**：社区反馈主线内核版 2.5G 口实测约 1.2Gbps、千兆转发吃单核约 40%（AI 适配版的另一套 build）；NPU/flow-offload 是否能跑满以实机 iperf3 为准，不作为承诺。
+- **OpenClash v0.48.002 两个已知 bug**：#5361 TUN 默认 stack=mips 与旧内核不兼容（v1.19.35 内核已支持 mips，无需改）；#5352 不要在配置管理页上传内核文件。
+- **MD 的 I2C / MDIO reset 修复**（12-02、12-10）已在本锁点内。
+
+## 构建
+
+push 到 GitHub 仓库 main，或 Actions → Build XG-040G-MF UBI → Run workflow。
+校验链：.config 断言 → 内核符号断言 → fwtool supported_devices（`nokia,xg-040g-mf-ubi`）→ 体积 < FIT_LIMIT_MB → SHA256SUMS。

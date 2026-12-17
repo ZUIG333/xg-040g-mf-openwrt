@@ -1,0 +1,10 @@
+
+# 2026-12-18: symbols not exposed via OpenWrt Config-kernel.in -> append to target kernel config
+# (an7583/config-6.18 已确认不含以下 7 个符号；追加后 make kernel_oldconfig 会保留)
+CONFIG_CPU_THERMAL=y
+CONFIG_CPU_FREQ_THERMAL=y
+CONFIG_PSTORE=y
+CONFIG_PSTORE_CONSOLE=y
+CONFIG_PSTORE_PMSG=y
+CONFIG_PSTORE_RAM=y
+CONFIG_WATCHDOG_SYSFS=y
