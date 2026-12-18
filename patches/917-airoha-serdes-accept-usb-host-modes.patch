@@ -1,0 +1,35 @@
+From: MF build <local>
+Subject: [PATCH] clk: en7523: accept USB host/OTG modes in the SerDes PHY set_mode
+
+usb_add_hcd() calls usb_phy_roothub_set_mode() with PHY_MODE_USB_HOST_SS and
+falls back to PHY_MODE_USB_HOST if that fails.  The AN7583 USB PHY
+(phy-an7583-usb.c) forwards PHY_MODE_USB_HOST to its SerDes PHY, but
+en7581_serdes_phy_set_mode() only accepts PHY_MODE_USB_DEVICE and
+PHY_MODE_USB_DEVICE_SS for the USB SerDes ports and returns -EINVAL.
+usb_add_hcd() then fails and xhci-mtk probes with error -22, leaving
+USB2/USB3 unusable.
+
+The 12-01-2026 clk patch refresh dropped the clk-en7523.c hunk from
+916-phy-airoha-fix-AN7583-USB-SerDes-mode-setup.patch, so restore the
+mode acceptance here.
+
+--- a/drivers/clk/clk-en7523.c
++++ b/drivers/clk/clk-en7523.c
+@@ -1796,6 +1796,8 @@ static int en7581_serdes_phy_set_mode(struct phy *phy, enum phy_mode mode,
+ 		mask = REG_SSUSB_HSGMII_SEL_MASK;
+ 
+ 		if (mode != PHY_MODE_ETHERNET && mode != PHY_MODE_USB_DEVICE &&
++		    mode != PHY_MODE_USB_HOST &&
++		    mode != PHY_MODE_USB_OTG &&
+ 		    mode != PHY_MODE_USB_DEVICE_SS)
+ 			return -EINVAL;
+ 
+@@ -1810,6 +1812,8 @@ static int en7581_serdes_phy_set_mode(struct phy *phy, enum phy_mode mode,
+ 		mask = REG_USB_PCIE_SEL_MASK;
+ 
+ 		if (mode != PHY_MODE_PCIE && mode != PHY_MODE_USB_DEVICE &&
++		    mode != PHY_MODE_USB_HOST &&
++		    mode != PHY_MODE_USB_OTG &&
+ 		    mode != PHY_MODE_USB_DEVICE_SS)
+ 			return -EINVAL;
+ 

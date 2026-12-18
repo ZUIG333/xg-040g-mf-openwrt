@@ -62,6 +62,17 @@ jobs:
           grep -q 'an7583-thermal' target/linux/airoha/dts/an7583.dtsi
           test -f target/linux/airoha/patches-6.18/182-v7.4-net-airoha-grow-the-small-RX-rings.patch
 
+      - name: Apply USB SerDes host-mode fix (917 - restore clk-en7523 hunk dropped from 916)
+        run: |
+          P=openwrt/target/linux/airoha/patches-6.18
+          cp patches/917-airoha-serdes-accept-usb-host-modes.patch "$P/"
+          test -f "$P/917-airoha-serdes-accept-usb-host-modes.patch"
+          grep -q 'mode != PHY_MODE_USB_HOST' "$P/917-airoha-serdes-accept-usb-host-modes.patch"
+          # 916 只剩 phy-an7583-usb.c 段（clk 段在 12-01 刷新时丢失），由 917 补齐 SerDes 对 USB_HOST/OTG 的接受
+          grep -q 'PHY_MODE_USB_DEVICE_SS' "$P/916-phy-airoha-fix-AN7583-USB-SerDes-mode-setup.patch"
+          ! grep -q 'clk-en7523' "$P/916-phy-airoha-fix-AN7583-USB-SerDes-mode-setup.patch"
+          echo "917 USB SerDes host-mode fix staged"
+
       - name: Apply MF thermal DT fix (bind AN7583 chip-scu thermal provider)
         run: |
           python3 scripts/apply_thermal_fix.py openwrt/target/linux/airoha/dts/an7583.dtsi
