@@ -44,7 +44,8 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 
 ## 刷后
 
-- **首启默认（已编进镜像，`next-files/etc/uci-defaults/99-xg-mf-network`）**：LAN1（2.5G，EN8811H）= WAN（DHCP 客户端）；lan2 / lan3 / lan4 组成 br-lan；管理地址 **192.168.5.1/24**（PC/LAN 口接 lan2-4，DHCP 可自动拿 192.168.5.x 或静态设 192.168.5.2/24）。首启后该脚本自动删除；之后需改网段可用 LuCI 或 `uci`。
+- **首启默认（已编进镜像，`next-files/etc/uci-defaults/99-xg-mf-network`）**：**lan4（千兆交换口）= WAN**（DHCP 客户端；不用 2.5G lan1 做 WAN，避开 EN8811H 的线材敏感/偶发问题）；lan1(2.5G) / lan2 / lan3 组成 br-lan；管理地址 **192.168.5.1/24**（PC/LAN 口接 lan1-3，DHCP 可自动拿 192.168.5.x 或静态设 192.168.5.2/24）。r39457 默认 `02_network` 把 4 口全放 br-lan 且无 wan 段，脚本显式 `uci set network.wan=interface` 再设 device/proto；首启后脚本自动删除。
+- **2026-12-18 修正记录**：run 50250038428 镜像里的旧脚本按 r36282 结构写（假设 wan 已存在），在 r39457 上 wan 段不存在导致 set 静默失败 → 无 WAN 接口；已在上机时手工补 wan 并把默认改为 lan4=WAN（用户决定），本仓库脚本已同步修正。
 - **root 密码默认空**（按要求先不设置）：SSH `root@192.168.5.1` 空密码可登；要设密码：`ssh root@192.168.5.1 passwd`（LuCI 登录若提示需先设密码，同样先在 SSH 设好即可）。
 - OpenClash 核心（不编入，刷后手动放）：把 `mihomo-linux-arm64-v1.19.35.gz` 解压为 `clash_meta` 放到 `/etc/openclash/core/clash_meta`（chmod 755），或在 LuCI「版本更新」下载；**不要**在「配置管理」页上传内核文件（v0.48.002 已知 bug #5352）。若日志报 `invalid tun stack`，把协议栈改 `mixed`（issue #5361；1.19.35 已支持 mips，无需改）。
 - 看门狗：实测 MF `ubus call system watchdog` timeout 30 可接受、max_timeout 85（不同于 MD 的 28s 上限），无需 rc.local 降级。

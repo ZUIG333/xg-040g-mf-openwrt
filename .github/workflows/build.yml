@@ -122,8 +122,10 @@ jobs:
           chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-network
           sh -n openwrt/files/etc/uci-defaults/99-xg-mf-network
           grep -q "set network.lan.ipaddr='192.168.5.1/24'" openwrt/files/etc/uci-defaults/99-xg-mf-network
-          grep -q "set network.wan.device='lan1'" openwrt/files/etc/uci-defaults/99-xg-mf-network
-          grep -q "set network.@device\[0\].ports='lan2 lan3 lan4'" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.wan=interface" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.wan.device='lan4'" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.wan.proto='dhcp'" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.@device\[0\].ports='lan1 lan2 lan3'" openwrt/files/etc/uci-defaults/99-xg-mf-network
           ! test -e openwrt/files/etc/uci-defaults/99-xg-setup
           ! test -e openwrt/files/etc/uci-defaults/99-xg-mf-network.bak
           # mihomo 核心不编入固件（刷后单独放 /etc/openclash/core/clash_meta）
