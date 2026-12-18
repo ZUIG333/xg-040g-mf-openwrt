@@ -31,6 +31,13 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 - ❌ **USB xhci-mtk probe -22（未修复，待继续定位）**：`xhci-mtk 1fab0000.usb: probe ... failed with error -22`，USB2/3 不可用；PHY 驱动（airoha-an7583-usb-phy）绑定正常；怀疑与 U3 PHY init 的 KBand 校准（失败返回 -EINVAL，静默）或 12-01 USB 补丁替换后的 DTS 不匹配有关，待查。不影响软路由/OpenClash 用途。
 - 本轮同时开启 `ENABLE_RAMOOPS=true`（0x9f000000，1 MiB）、`FIT_LIMIT_MB` 收紧到 24，并在构建后新增 DTB 断言（chip-scu 绑定 + 3 个 thermal-sensors + 95000 trip + ramoops）。
 
+## 灯光（2026-12-18 用户确认：按 MD 逻辑）
+- `/usr/bin/wan-online-led.sh`（已有）：有默认路由且 ping 通 223.5.5.5 → 点亮 `green:wan-online`，否则灭。
+- `/etc/hotplug.d/iface/99-wan-online-led`：`INTERFACE=wan` 的 ifup/ifupdate/ifdown 时 `sleep 3` 后跑一次。
+- `/etc/crontabs/root`：`*/5 * * * * /usr/bin/wan-online-led.sh`。
+- `/etc/rc.local`：开机跑一次 + crontab 丢失兜底（缺行则补回并 `cron restart`）。MF 看门狗 max 85s 无需 MD 的 20s 降级，故未写 ubus watchdog。
+- 其它灯（green:wan / red:wan / green:power）不改：power 默认亮，其余 trigger=none（与 MD 一致）。
+
 ## 与 MD 版的关键差异
 
 1. 目标：`airoha/an7583`，`CONFIG_TARGET_airoha_an7583_DEVICE_nokia_xg-040g-mf-ubi=y`；不需要 600 SkyHigh 补丁（MF 是 GigaDevice，且 6.18 驱动自带 GD5F2GM7UExxG）。

@@ -1,0 +1,13 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# WAN 在线灯：开机先跑一次（与 MD 相同逻辑，ping 223.5.5.5）
+/usr/bin/wan-online-led.sh
+
+# crontab 丢失兜底（断电后 UBIFS 回滚可能清空 /etc/crontabs/root）
+if ! grep -q wan-online-led /etc/crontabs/root 2>/dev/null; then
+  echo '*/5 * * * * /usr/bin/wan-online-led.sh' >> /etc/crontabs/root
+  /etc/init.d/cron restart
+fi
+
+exit 0

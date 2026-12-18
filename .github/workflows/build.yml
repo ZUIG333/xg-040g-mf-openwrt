@@ -132,6 +132,24 @@ jobs:
           ! test -e openwrt/files/etc/openclash
           find openwrt/files -type f | sort
 
+      - name: Install LED scheduling (MD logic: hotplug + cron */5 + rc.local fallback)
+        run: |
+          mkdir -p openwrt/files/etc/hotplug.d/iface openwrt/files/etc/crontabs
+          cp next-files/etc/hotplug.d/iface/99-wan-online-led openwrt/files/etc/hotplug.d/iface/99-wan-online-led
+          chmod 755 openwrt/files/etc/hotplug.d/iface/99-wan-online-led
+          cp next-files/etc/crontabs/root openwrt/files/etc/crontabs/root
+          chmod 600 openwrt/files/etc/crontabs/root
+          cp next-files/etc/rc.local openwrt/files/etc/rc.local
+          chmod 755 openwrt/files/etc/rc.local
+          sh -n openwrt/files/etc/hotplug.d/iface/99-wan-online-led
+          sh -n openwrt/files/etc/rc.local
+          grep -q 'INTERFACE" = "wan"' openwrt/files/etc/hotplug.d/iface/99-wan-online-led
+          grep -q 'wan-online-led.sh' openwrt/files/etc/hotplug.d/iface/99-wan-online-led
+          grep -q '^\*/5 \* \* \* \* /usr/bin/wan-online-led.sh$' openwrt/files/etc/crontabs/root
+          grep -q 'wan-online-led.sh' openwrt/files/etc/rc.local
+          grep -q 'cron restart' openwrt/files/etc/rc.local
+          ls -l openwrt/files/etc/hotplug.d/iface openwrt/files/etc/crontabs openwrt/files/etc/rc.local
+
       - name: Install feeds
         run: |
           cd openwrt
