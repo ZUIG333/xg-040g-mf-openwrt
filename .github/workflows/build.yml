@@ -13,10 +13,12 @@ env:
   # 锁点：OpenWrt snapshot r39457 / kernel 6.18.67（2026-12-17 08:20 CST 构建）
   # 不追 main HEAD —— snapshot 每日滚动，固定此 commit 保证与官方 snapshot 基线一致。
   OPENWRT_COMMIT: b7322004e906c668b195669b495a017eae85dd40
-  # 镜像体积上限（MB）。占位值：待上机 `ubinfo -a` 查 fit 卷 data_bytes 后收紧为 ~90%。
-  FIT_LIMIT_MB: 40
-  # 601 ramoops 节点：默认关闭。待上机 `/proc/iomem` 确认 0x9f000000 的 1MiB 空闲后改 "true"。
-  ENABLE_RAMOOPS: "false"
+  # 镜像体积上限（MB）。实测（2026-12-18 上机）：fit 卷由 sysupgrade 按镜像尺寸动态重建
+  # （首版镜像 22,966,550 B=21.9 MiB → fit 181 LEB / rootfs_data 1805 LEB，UBI 总 247.8 MiB），
+  # 无固定卷上限；24 MB 作为防呆上限（约为实测镜像 +2 MiB 余量）。
+  FIT_LIMIT_MB: 24
+  # 601 ramoops 节点：上机 `/proc/iomem` 确认 0x9f000000 的 1MiB 为普通 System RAM（未被预留）→ 开启。
+  ENABLE_RAMOOPS: "true"
 
 jobs:
   build:
@@ -60,10 +62,22 @@ jobs:
           grep -q 'an7583-thermal' target/linux/airoha/dts/an7583.dtsi
           test -f target/linux/airoha/patches-6.18/182-v7.4-net-airoha-grow-the-small-RX-rings.patch
 
+      - name: Apply MF thermal DT fix (bind AN7583 chip-scu thermal provider)
+        run: |
+          python3 scripts/apply_thermal_fix.py openwrt/target/linux/airoha/dts/an7583.dtsi
+          f=openwrt/target/linux/airoha/dts/an7583.dtsi
+          grep -q 'compatible = "airoha,an7583-chip-scu", "airoha,en7581-chip-scu", "syscon";' "$f"
+          grep -q '#thermal-sensor-cells = <1>;' "$f"
+          ! grep -q 'thermal: thermal' "$f"
+          ! grep -q '<&thermal ' "$f"
+          [ "$(grep -c 'thermal-sensors = <&chip_scu ' "$f")" = "3" ]
+          grep -n 'thermal-sensors = <&chip_scu' "$f"
+          grep -n -A5 'chip_scu: syscon@1fa20000' "$f"
+
       - name: Apply stability kernel config (CPU_THERMAL / pstore / watchdog sysfs)
         run: |
           cat patches/602-airoha-an7583-kernel-config.append >> openwrt/target/linux/airoha/an7583/config-6.18
-          for k in CPU_THERMAL CPU_FREQ_THERMAL PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM WATCHDOG_SYSFS; do
+          for k in CPU_THERMAL CPU_FREQ_THERMAL AIROHA_THERMAL PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM WATCHDOG_SYSFS; do
             grep -q "^CONFIG_$k=y" openwrt/target/linux/airoha/an7583/config-6.18 || { echo "::error::target config missing CONFIG_$k"; exit 1; }
           done
           tail -n 12 openwrt/target/linux/airoha/an7583/config-6.18
@@ -148,10 +162,28 @@ jobs:
           kc=$(ls openwrt/build_dir/target-*/linux-airoha_an7583/linux-6.18.*/.config 2>/dev/null | head -1)
           echo "kernel config: $kc"
           [ -n "$kc" ] || { echo '::error::kernel config not found'; exit 1; }
-          for k in SOFTLOCKUP_DETECTOR CPU_THERMAL CPU_FREQ_THERMAL PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM WATCHDOG_SYSFS; do
+          for k in SOFTLOCKUP_DETECTOR CPU_THERMAL CPU_FREQ_THERMAL AIROHA_THERMAL PSTORE PSTORE_CONSOLE PSTORE_PMSG PSTORE_RAM WATCHDOG_SYSFS; do
             grep -q "^CONFIG_$k=y" "$kc" || { echo "::error::CONFIG_$k not enabled in kernel config"; exit 1; }
           done
-          grep -E '^CONFIG_(CPU_THERMAL|PSTORE_RAM|SOFTLOCKUP_DETECTOR)=' "$kc"
+          grep -E '^CONFIG_(CPU_THERMAL|AIROHA_THERMAL|PSTORE_RAM|SOFTLOCKUP_DETECTOR)=' "$kc"
+
+      - name: Verify built DTB (thermal provider binding + ramoops)
+        run: |
+          set -e
+          dtb=$(find openwrt/build_dir/target-*/linux-airoha_an7583 -path '*boot/dts/airoha/*xg-040g-mf-ubi.dtb' | head -1)
+          echo "dtb: $dtb"
+          [ -n "$dtb" ] || { echo '::error::MF dtb not found'; exit 1; }
+          dtc -I dtb -O dts "$dtb" > /tmp/mf.dtb.dts 2>/dev/null
+          grep -q 'compatible = "airoha,an7583-chip-scu"' /tmp/mf.dtb.dts
+          grep -q 'airoha,en7581-chip-scu' /tmp/mf.dtb.dts
+          [ "$(grep -c 'thermal-sensors' /tmp/mf.dtb.dts)" = "3" ]
+          grep -q 'cooling-device' /tmp/mf.dtb.dts
+          grep -q 'temperature = <0x17318>' /tmp/mf.dtb.dts   # 95000 (0x17318) hot trip kept
+          if [ "${ENABLE_RAMOOPS}" = "true" ]; then
+            grep -q 'ramoops@9f000000' /tmp/mf.dtb.dts
+            grep -q 'compatible = "ramoops"' /tmp/mf.dtb.dts
+          fi
+          echo "DTB checks OK"; grep -nE 'airoha,an7583-chip-scu|thermal-sensors|ramoops@|ramoops' /tmp/mf.dtb.dts | head -12
 
       - name: Verify image
         run: |

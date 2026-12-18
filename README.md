@@ -19,8 +19,17 @@
 config/nokia_xg-040g-mf-ubi.config   .config 基线
 patches/602-airoha-an7583-kernel-config.append   追加 7 个内核符号（无行号依赖，直接 >>）
 scripts/apply_ramoops.py             ENABLE_RAMOOPS=true 时向 an7583.dtsi 插入 ramoops 节点
+scripts/apply_thermal_fix.py         热敏 DTS 修复：chip_scu 绑定 an7583-chip-scu + #thermal-sensor-cells + 热区引用改 &chip_scu
 next-files/                          状态页 UI + ACL + 5 个监测脚本
 ```
+
+## 2026-12-18 上机后的修订（run 50098600391 首版实测）
+
+首版镜像刷入实机（r39457 / 6.18.67）后验证：
+- ✅ 正常：UBI/overlay 挂载、2.5G lan1(EN8811H) 加载、看门狗 timeout 30 可用（max_timeout 85）、LED `green:wan-online` 存在、`cpu-thermal` 的 cooling device（cpufreq-cpu0）已注册、fit 卷由 sysupgrade 按镜像大小重建（181 LEB=21.9 MiB；无固定上限，UBI 总 247.8 MiB）、0x9f000000-0x9f57ffff 为普通 System RAM（可放 ramoops）。
+- ❌ **热敏驱动无设备可绑（已在本版修复）**：12-01 上游 93296dc4e8 把热敏驱动换成 upstream 版后 match 表为 `airoha,an7583-chip-scu`，而 an7583.dtsi 仍是 `airoha,en7581-chip-scu` + 子节点 `thermal` → /sys/class/thermal 无 thermal_zone*，95°C 降频/120°C 保护失效。修复见 scripts/apply_thermal_fix.py（保留 en7581-chip-scu 串供 pinctrl fallback 用；删除子节点、热区引用改 &chip_scu 0..2）。
+- ❌ **USB xhci-mtk probe -22（未修复，待继续定位）**：`xhci-mtk 1fab0000.usb: probe ... failed with error -22`，USB2/3 不可用；PHY 驱动（airoha-an7583-usb-phy）绑定正常；怀疑与 U3 PHY init 的 KBand 校准（失败返回 -EINVAL，静默）或 12-01 USB 补丁替换后的 DTS 不匹配有关，待查。不影响软路由/OpenClash 用途。
+- 本轮同时开启 `ENABLE_RAMOOPS=true`（0x9f000000，1 MiB）、`FIT_LIMIT_MB` 收紧到 24，并在构建后新增 DTB 断言（chip-scu 绑定 + 3 个 thermal-sensors + 95000 trip + ramoops）。
 
 ## 与 MD 版的关键差异
 
