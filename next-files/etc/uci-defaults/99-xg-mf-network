@@ -1,0 +1,26 @@
+#!/bin/sh
+# XG-040G-MF 首启默认网络配置（uci-defaults：首次启动执行一次，成功后系统自动删除本文件）
+#
+# 依据实测（r39457 首启 `uci show network`）：
+#   network.@device[0] = br-lan，ports = lan1 lan2 lan3
+#   network.lan = 192.168.1.1/24；network.wan.device = lan4 (dhcp)；network.wan6.device = lan4
+# 默认改为：
+#   LAN1（2.5G，EN8811H，lan1）= WAN（dhcp 客户端）
+#   lan2 / lan3 / lan4 组成 br-lan
+#   管理地址 192.168.5.1/24（DHCP 服务随 lan 接口）
+# root 密码保持为空（由使用者自行设置）
+
+uci -q batch <<'EOF'
+set network.@device[0].ports='lan2 lan3 lan4'
+set network.lan.device='br-lan'
+set network.lan.proto='static'
+set network.lan.ipaddr='192.168.5.1/24'
+set network.wan.device='lan1'
+set network.wan.proto='dhcp'
+EOF
+
+# IPv6 已关闭（CONFIG_IPV6 is not set，且未编入 odhcp6c/odhcpd-ipv6only），移除 wan6
+uci -q delete network.wan6
+
+uci commit network
+exit 0

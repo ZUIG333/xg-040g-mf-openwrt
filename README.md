@@ -42,11 +42,12 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 7. 不编入 mihomo 核心：workflow 断言 `openwrt/files/etc/openclash` 不存在。
 8. `owrt-health.sh` 温度列按 MF 温区语义改为 bandgap/GbE/die；`wan-online-led.sh` LED 名兜底查找。
 
-## 刷后（手动，不在镜像内）
+## 刷后
 
-- 后台默认 192.168.1.1（OpenWrt 默认）；要改 192.168.5.1 + LAN1(2.5G)=WAN：等官方 snapshot 起来先看 `uci show network` 实际结构，再写 uci-defaults 或 LuCI 设置。
-- OpenClash 核心：把 `mihomo-linux-arm64-v1.19.35.gz` 解压为 `clash_meta` 放到 `/etc/openclash/core/clash_meta`（chmod 755），或在 LuCI「版本更新」下载；**不要**在「配置管理」页上传内核文件（v0.48.002 已知 bug #5352）。若日志报 `invalid tun stack`，把协议栈改 `mixed`（issue #5361）。
-- 看门狗：MD 上 airoha-wdt max 28s 导致 procd 退到 24s；MF 待 `ubus call system watchdog` 实测，必要时 rc.local 设 20s。
+- **首启默认（已编进镜像，`next-files/etc/uci-defaults/99-xg-mf-network`）**：LAN1（2.5G，EN8811H）= WAN（DHCP 客户端）；lan2 / lan3 / lan4 组成 br-lan；管理地址 **192.168.5.1/24**（PC/LAN 口接 lan2-4，DHCP 可自动拿 192.168.5.x 或静态设 192.168.5.2/24）。首启后该脚本自动删除；之后需改网段可用 LuCI 或 `uci`。
+- **root 密码默认空**（按要求先不设置）：SSH `root@192.168.5.1` 空密码可登；要设密码：`ssh root@192.168.5.1 passwd`（LuCI 登录若提示需先设密码，同样先在 SSH 设好即可）。
+- OpenClash 核心（不编入，刷后手动放）：把 `mihomo-linux-arm64-v1.19.35.gz` 解压为 `clash_meta` 放到 `/etc/openclash/core/clash_meta`（chmod 755），或在 LuCI「版本更新」下载；**不要**在「配置管理」页上传内核文件（v0.48.002 已知 bug #5352）。若日志报 `invalid tun stack`，把协议栈改 `mixed`（issue #5361；1.19.35 已支持 mips，无需改）。
+- 看门狗：实测 MF `ubus call system watchdog` timeout 30 可接受、max_timeout 85（不同于 MD 的 28s 上限），无需 rc.local 降级。
 
 ## 已知风险与对策（2026-12-18 二轮全网检索）
 

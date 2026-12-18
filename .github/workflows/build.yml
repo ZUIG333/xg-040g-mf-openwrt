@@ -109,6 +109,7 @@ jobs:
           mkdir -p openwrt/files/www/luci-static/resources/view/status/include
           mkdir -p openwrt/files/usr/share/rpcd/acl.d
           mkdir -p openwrt/files/usr/bin
+          mkdir -p openwrt/files/etc/uci-defaults
           cp next-files/www/luci-static/resources/view/status/include/10_system.js \
              openwrt/files/www/luci-static/resources/view/status/include/10_system.js
           cp next-files/usr/share/rpcd/acl.d/luci-mod-status-index.json \
@@ -116,7 +117,15 @@ jobs:
           cp next-files/usr/bin/*.sh openwrt/files/usr/bin/
           chmod 755 openwrt/files/usr/bin/*.sh
           test -x openwrt/files/usr/bin/owrt-health.sh
+          # 首启默认：LAN1(2.5G)=WAN，lan2-4=br-lan，管理地址 192.168.5.1（root 密码留空）
+          cp next-files/etc/uci-defaults/99-xg-mf-network openwrt/files/etc/uci-defaults/99-xg-mf-network
+          chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-network
+          sh -n openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.lan.ipaddr='192.168.5.1/24'" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.wan.device='lan1'" openwrt/files/etc/uci-defaults/99-xg-mf-network
+          grep -q "set network.@device\[0\].ports='lan2 lan3 lan4'" openwrt/files/etc/uci-defaults/99-xg-mf-network
           ! test -e openwrt/files/etc/uci-defaults/99-xg-setup
+          ! test -e openwrt/files/etc/uci-defaults/99-xg-mf-network.bak
           # mihomo 核心不编入固件（刷后单独放 /etc/openclash/core/clash_meta）
           ! test -e openwrt/files/etc/openclash
           find openwrt/files -type f | sort
