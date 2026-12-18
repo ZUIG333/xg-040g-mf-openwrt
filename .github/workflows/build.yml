@@ -179,9 +179,9 @@ jobs:
       - name: Verify built DTB (thermal provider binding + ramoops)
         run: |
           set -e
-          dtb=$(find openwrt/build_dir/target-*/linux-airoha_an7583 -path '*boot/dts/airoha/*xg-040g-mf-ubi.dtb' | head -1)
+          dtb=$(find openwrt/build_dir/target-*/linux-airoha_an7583 -name 'image-*xg-040g-mf-ubi.dtb' | head -1)
           echo "dtb: $dtb"
-          [ -n "$dtb" ] || { echo '::error::MF dtb not found'; exit 1; }
+          [ -n "$dtb" ] || { echo '::error::MF dtb not found'; find openwrt/build_dir/target-*/linux-airoha_an7583 -name '*xg-040g-mf-ubi*.dtb' | head; exit 1; }
           dtc -I dtb -O dts "$dtb" > /tmp/mf.dtb.dts 2>/dev/null
           grep -q 'compatible = "airoha,an7583-chip-scu"' /tmp/mf.dtb.dts
           grep -q 'airoha,en7581-chip-scu' /tmp/mf.dtb.dts
