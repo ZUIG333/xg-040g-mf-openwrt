@@ -132,7 +132,7 @@ jobs:
           ! test -e openwrt/files/etc/openclash
           find openwrt/files -type f | sort
 
-      - name: Install LED scheduling (MD logic: hotplug + cron */5 + rc.local fallback)
+      - name: Install LED scheduling (MD logic - hotplug + cron every 5min + rc.local fallback)
         run: |
           mkdir -p openwrt/files/etc/hotplug.d/iface openwrt/files/etc/crontabs
           cp next-files/etc/hotplug.d/iface/99-wan-online-led openwrt/files/etc/hotplug.d/iface/99-wan-online-led
