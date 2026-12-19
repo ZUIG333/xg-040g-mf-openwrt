@@ -145,6 +145,12 @@ jobs:
           sh -n openwrt/files/etc/uci-defaults/99-xg-mf-leds
           grep -q "led_lan1.sysfs='1fb00000.system-controller:mdio-bus@c8-mii:0f:green:lan-1'" openwrt/files/etc/uci-defaults/99-xg-mf-leds
           [ "$(grep -c "\.mode='link'" openwrt/files/etc/uci-defaults/99-xg-mf-leds)" = "4" ]
+          # U 盘自动挂载：/dev/sd* 插入挂到 /mnt/<dev>，拔出自动卸载（vfat/exfat/ext4）
+          mkdir -p openwrt/files/etc/hotplug.d/block
+          cp next-files/etc/hotplug.d/block/50-automount openwrt/files/etc/hotplug.d/block/50-automount
+          chmod 755 openwrt/files/etc/hotplug.d/block/50-automount
+          sh -n openwrt/files/etc/hotplug.d/block/50-automount
+          grep -q "blkid -o value -s TYPE" openwrt/files/etc/hotplug.d/block/50-automount
           # mihomo 核心不编入固件（刷后单独放 /etc/openclash/core/clash_meta）
           ! test -e openwrt/files/etc/openclash
           find openwrt/files -type f | sort

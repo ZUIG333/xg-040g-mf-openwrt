@@ -1,0 +1,40 @@
+#!/bin/sh
+# 自动挂载 U 盘/移动存储：/dev/sd* 插入后挂到 /mnt/<设备名>（如 /mnt/sda、/mnt/sda1）
+# 支持 vfat/exfat/ext4/ext3/ext2；拔出时自动卸载；整盘带分区表时只挂分区
+# 2026-12-19 新增
+
+[ "$ACTION" = "add" ] || [ "$ACTION" = "remove" ] || exit 0
+case "$DEVNAME" in
+  sd[a-z]|sd[a-z][0-9]*) ;;
+  *) exit 0 ;;
+esac
+dev="/dev/$DEVNAME"
+
+if [ "$ACTION" = "remove" ]; then
+  for m in $(awk -v d="$dev" '$1==d {print $2}' /proc/mounts 2>/dev/null); do
+    umount "$m" 2>/dev/null
+    rmdir "$m" 2>/dev/null
+  done
+  exit 0
+fi
+
+[ -b "$dev" ] || exit 0
+type=$(blkid -o value -s TYPE "$dev" 2>/dev/null | head -1)
+[ -n "$type" ] || exit 0
+case "$type" in
+  vfat) opts="iocharset=utf8" ;;
+  exfat) opts="iocharset=utf8" ;;
+  ext4|ext3|ext2) opts="" ;;
+  *) exit 0 ;;
+esac
+
+mp="/mnt/$DEVNAME"
+grep -q " $mp " /proc/mounts 2>/dev/null && exit 0
+mkdir -p "$mp" || exit 0
+if [ -n "$opts" ]; then
+  mount -t "$type" -o "rw,$opts" "$dev" "$mp" 2>/dev/null
+else
+  mount -t "$type" -o rw "$dev" "$mp" 2>/dev/null
+fi || { rmdir "$mp" 2>/dev/null; exit 0; }
+logger -t usb-automount "mounted $dev ($type) on $mp"
+exit 0
