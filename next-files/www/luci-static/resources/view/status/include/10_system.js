@@ -105,13 +105,19 @@ return baseclass.extend({
 			wanstr = '已连接' + (addr ? ' · ' + addr : '') + (gw ? ' · 网关 ' + gw : '');
 		}
 		var mounts = Array.isArray(data[7]) ? data[7] : [];
-		var usb = null;
+		var usbmounts = [];
 		for (var mi = 0; mi < mounts.length; mi++)
-			if (mounts[mi].mount === '/mnt/usb') { usb = mounts[mi]; break; }
+			if (typeof mounts[mi].mount === 'string' && mounts[mi].mount.indexOf('/mnt/') === 0) usbmounts.push(mounts[mi]);
 		var usbstr = '未挂载';
-		if (usb) {
-			var ub = usb.avail / 1073741824;
-			usbstr = '已挂载（' + (ub >= 1 ? ub.toFixed(1) + ' GiB' : (usb.avail / 1048576).toFixed(1) + ' MiB') + ' 可用）';
+		if (usbmounts.length) {
+			var uavail = 0, unames = [];
+			for (var ui = 0; ui < usbmounts.length; ui++) {
+				uavail += (usbmounts[ui].avail || 0);
+				unames.push(usbmounts[ui].mount);
+			}
+			var ub = uavail / 1073741824;
+			var usz = (ub >= 1 ? ub.toFixed(1) + ' GiB' : (uavail / 1048576).toFixed(1) + ' MiB');
+			usbstr = '已挂载 ' + unames.length + ' 个：' + unames.join('、') + '（合计 ' + usz + ' 可用）';
 		}
 		var fields = [
 			_('Hostname'), boardinfo.hostname,
