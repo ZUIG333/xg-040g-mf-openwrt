@@ -1,0 +1,11 @@
+#!/bin/sh
+# IPv6：内核保留支持，但默认在用户态关闭
+# - LAN 不发 RA / DHCPv6、不分配 ULA；无 wan6 接口
+# - 需要时执行 `ipv6-set.sh on` 一键启用（恢复 ULA + RA/DHCPv6 + wan6 dhcpv6）
+uci -q delete network.globals.ula_prefix
+uci set dhcp.lan.ra='disabled'
+uci set dhcp.lan.dhcpv6='disabled'
+uci set dhcp.lan.ndp='disabled'
+uci commit network
+uci commit dhcp
+exit 0
