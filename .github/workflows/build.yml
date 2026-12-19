@@ -231,10 +231,18 @@ jobs:
                    wget-ssl coreutils coreutils-timeout flock jsonfilter ucode-mod-math \
                    kmod-phy-airoha-en8811h kmod-regulator-userspace-consumer kmod-usb-ledtrig-usbport fitblk \
                    kmod-usb-storage kmod-fs-ext4 kmod-fs-vfat kmod-fs-exfat kmod-usb-serial block-mount blkid \
-                   kmod-usb-net-rtl8152 odhcp6c; do
+                   odhcp6c \
+                   kmod-usb-net kmod-usb-net-rtl8152 kmod-usb-net-asix-ax88179 kmod-usb-net-asix \
+                   kmod-usb-net-aqc111 kmod-usb-net-cdc-ether kmod-usb-net-cdc-ncm kmod-usb-net-rndis \
+                   kmod-usb-net-dm9601-ether kmod-usb-net-smsc95xx kmod-usb-net-sr9700 \
+                   kmod-usb-net-lan78xx kmod-usb-net-ipheth \
+                   kmod-usb-net-cdc-eem kmod-usb-net-cdc-subset kmod-usb-net-mcs7830 \
+                   kmod-usb-net-smsc75xx kmod-usb-net-rtl8150; do
             grep -q "^CONFIG_PACKAGE_$p=y" .config || { echo "::error::$p missing"; exit 1; }
           done
-          for p in e2fsprogs kmod-usb-storage-uas odhcpd-ipv6only luci-app-argon-config; do
+          for p in e2fsprogs kmod-usb-storage-uas odhcpd-ipv6only luci-app-argon-config \
+                   kmod-usb-serial-ch341 kmod-usb-serial-cp210x kmod-usb-serial-pl2303 kmod-usb-serial-ftdi \
+                   kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim; do
             if grep -q "^CONFIG_PACKAGE_$p=y" .config; then echo "::error::$p should not be enabled"; exit 1; fi
           done
           grep -q '^CONFIG_KERNEL_SOFTLOCKUP_DETECTOR=y' .config || { echo '::error::CONFIG_KERNEL_SOFTLOCKUP_DETECTOR missing'; exit 1; }

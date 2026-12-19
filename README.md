@@ -51,6 +51,28 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 - `next-files/etc/init.d/wan-online-led` + `99-xg-mf-wanled`：procd 周期检测服务（每 5 分钟），替换 crontab 条目。
 - **隐私**：本仓库不含任何凭据/节点/密码/内网地址；`/etc/openclash` 不编入镜像；刷机后 mihomo 核心与节点配置需自行放置。
 
+## USB 网卡驱动（2026-12-19 调研后补齐）
+
+现状：首版镜像已内置 13 个 USB 网卡包（usbnet + rtl8152 / asix / ax88179 / aqc111 / cdc-ether / cdc-ncm / rndis / dm9601 / smsc95xx / sr9700 / lan78xx / ipheth），上机 `lsmod` 全部加载。本次只补 5 个缺失的 mainline USB 以太网驱动（纯模块、无新依赖，约 70KB 未压缩）：
+
+| 新增包 | 模块 | 覆盖芯片 |
+|---|---|---|
+| kmod-usb-net-cdc-eem | cdc_eem | CDC Ethernet Emulation Model 设备 |
+| kmod-usb-net-cdc-subset | cdc_subset | 非标准 CDC 设备（厂商私有子集） |
+| kmod-usb-net-mcs7830 | mcs7830 | MOSCHIP MCS7830/7832 USB 10/100 网卡 |
+| kmod-usb-net-smsc75xx | smsc75xx | SMSC LAN7500/7515 USB 千兆网卡/扩展坞 |
+| kmod-usb-net-rtl8150 | rtl8150 | 老式 Realtek RTL8150 USB 10/100 网卡 |
+
+明确不编入：USB 串口（ch341/cp210x/pl2303/ftdi）、WWAN 模块（qmi-wwan/cdc-mbim/hso/huawei-cdc-ncm/sierrawireless）、已淘汰的 USB1.1 网卡（pegasus/kaweth/kalmia/pl/usb-net2280）、NTFS/UAS。
+
+调研要点（2026-12-19 检索）：
+- r8152：OpenWrt generic 补丁自带 RTL8153C/D、RTL8156A/B（2.5G）支持（2022 年 commit 210c534c 起对所有 target 生效）；本机 r8152.ko 含 8156 字串。
+- r8152 CVE-2026-23188（suspend/resume 死锁）影响 6.13–6.18.9，已在 6.18.10 修复；本锁点 6.18.67 不受影响（且设备无 suspend）。
+- 已知未合入项：2026-12-02/03 提交的 usbnet `set_rx_mode()` 竞态修复（影响“USB 网卡桥接入 br-lan 时 promisc 更新丢失”）尚未进入 6.18.67；暂不回移植（补丁仍在 net 评审队列），如遇桥下不通可临时 `ip link set dev <if> promisc on`。
+- 社区报告：AX88179B（0b95:1790）在 OpenWrt 25.12.2（6.12 内核）有“识别但不建接口”案例，24.10.5 正常；6.18 上未复现报告，选购优先 RTL8153/RTL8156。
+- aqc111 有一笔 2026-11-17 net-next 端序/克隆 skb 修正尚未进稳定版；ARM64 小端不受端序告警影响。
+- 手机 USB 共享网络：安卓（rndis_host/cdc_ncm）与 iPhone（ipheth）驱动首版已在，无需新增。
+
 ## 与 MD 版的关键差异
 
 1. 目标：`airoha/an7583`，`CONFIG_TARGET_airoha_an7583_DEVICE_nokia_xg-040g-mf-ubi=y`；不需要 600 SkyHigh 补丁（MF 是 GigaDevice，且 6.18 驱动自带 GD5F2GM7UExxG）。
