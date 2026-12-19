@@ -51,9 +51,10 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 - `next-files/etc/init.d/wan-online-led` + `99-xg-mf-wanled`：procd 周期检测服务（每 5 分钟），替换 crontab 条目。
 - **隐私**：本仓库不含任何凭据/节点/密码/内网地址；`/etc/openclash` 不编入镜像；刷机后 mihomo 核心与节点配置需自行放置。
 
-## USB 网卡驱动（2026-12-19 调研后补齐）
+## USB 网卡驱动（2026-12-19 二轮调研定稿：17 个包）
 
-现状：首版镜像已内置 13 个 USB 网卡包（usbnet + rtl8152 / asix / ax88179 / aqc111 / cdc-ether / cdc-ncm / rndis / dm9601 / smsc95xx / sr9700 / lan78xx / ipheth），上机 `lsmod` 全部加载。本次只补 5 个缺失的 mainline USB 以太网驱动（纯模块、无新依赖，约 70KB 未压缩）：
+首版镜像内置 13 个 USB 网卡包（usbnet + rtl8152 / asix / ax88179 / aqc111 / cdc-ether / cdc-ncm / rndis / dm9601 / smsc95xx / sr9700 / lan78xx / ipheth），上机 `lsmod` 全部加载。
+二轮复核后：**补 5 个、移除 1 个（aqc111）、回移植 1 个 usbnet 修复** → 共 17 个包（基础 usbnet + 11 常用 + 5 补齐）。新增 5 个（mainline、纯模块、无新依赖，约 70KB 未压缩）：
 
 | 新增包 | 模块 | 覆盖芯片 |
 |---|---|---|
@@ -63,14 +64,20 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 | kmod-usb-net-smsc75xx | smsc75xx | SMSC LAN7500/7515 USB 千兆网卡/扩展坞 |
 | kmod-usb-net-rtl8150 | rtl8150 | 老式 Realtek RTL8150 USB 10/100 网卡 |
 
+**移除 `kmod-usb-net-aqc111`**（AQC111U/AQC112U 5G USB 网卡，如 QNAP QNA-UC5G1T）：用途极窄、社区反馈过热/大流量后掉线（需私有 flag 才稳），2026-11-17 的端序/克隆 skb 修正仍在 net-next 未进稳定版；MF 双核 A53 也跑不动 5G。workflow 已加禁选断言。
+
+**保留 `kmod-usb-net-asix-ax88179`**：AX88179/AX88178A 极常见。论坛「AX88179B 识别不建接口」案例已查明原因——AX88179B 默认走 USB 配置 #2 = CDC-NCM（`cdc_ncm` 驱动），该用户的自定义镜像没装 `cdc_ncm`；24.10.5 正常正是因为它用了 `cdc_ncm`。本固件同时含 `cdc_ncm` + `cdc_ether`，AX88179A/B 可直接用（vendor 模式 #1 由 `ax88179_178a` 接管）；上游 net-next 正给 `ax88179_178a` 加 AX88179A 原生支持。
+
+**usbnet 核心（必选，所有 USB 网卡依赖）**：2026-12-02 报告的 `set_rx_mode()` 竞态（USB 网卡桥接入 br-lan 后重插/开机时 promisc 更新可能丢失）已在 2026-12-10 合入 netdev/net main（`90184cf628a9`，Cc stable），但**不在 6.18.67**。本仓库 `patches/918-usbnet-fix-lost-rx-mode-updates.patch` 已按 6.18.67 源码重基（仅第 3 处上下文 `test_bit (` 空格差异），workflow 构建前 `patch --dry-run` 校验；本地对 v6.18.67 原版 `usbnet.c` 干跑通过。
+
 明确不编入：USB 串口（ch341/cp210x/pl2303/ftdi）、WWAN 模块（qmi-wwan/cdc-mbim/hso/huawei-cdc-ncm/sierrawireless）、已淘汰的 USB1.1 网卡（pegasus/kaweth/kalmia/pl/usb-net2280）、NTFS/UAS。
 
 调研要点（2026-12-19 检索）：
 - r8152：OpenWrt generic 补丁自带 RTL8153C/D、RTL8156A/B（2.5G）支持（2022 年 commit 210c534c 起对所有 target 生效）；本机 r8152.ko 含 8156 字串。
 - r8152 CVE-2026-23188（suspend/resume 死锁）影响 6.13–6.18.9，已在 6.18.10 修复；本锁点 6.18.67 不受影响（且设备无 suspend）。
 - 已知未合入项：2026-12-02/03 提交的 usbnet `set_rx_mode()` 竞态修复（影响“USB 网卡桥接入 br-lan 时 promisc 更新丢失”）尚未进入 6.18.67；暂不回移植（补丁仍在 net 评审队列），如遇桥下不通可临时 `ip link set dev <if> promisc on`。
-- 社区报告：AX88179B（0b95:1790）在 OpenWrt 25.12.2（6.12 内核）有“识别但不建接口”案例，24.10.5 正常；6.18 上未复现报告，选购优先 RTL8153/RTL8156。
-- aqc111 有一笔 2026-11-17 net-next 端序/克隆 skb 修正尚未进稳定版；ARM64 小端不受端序告警影响。
+- AX88179B（0b95:1790）的“识别不建接口”案例结论：该自定义镜像缺 `cdc_ncm`（设备默认配置 #2 为 CDC-NCM）；本固件含 cdc_ncm/cdc_ether，无此问题。
+- 本锁点 generic backport 还自带 r8152 的 RTL8157(5G)/2500baseT EEE 等新补丁（`740-747-*`），r8152 维护活跃。
 - 手机 USB 共享网络：安卓（rndis_host/cdc_ncm）与 iPhone（ipheth）驱动首版已在，无需新增。
 
 ## 与 MD 版的关键差异

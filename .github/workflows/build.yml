@@ -73,6 +73,16 @@ jobs:
           ! grep -q 'clk-en7523' "$P/916-phy-airoha-fix-AN7583-USB-SerDes-mode-setup.patch"
           echo "917 USB SerDes host-mode fix staged"
 
+      - name: Backport usbnet rx-mode race fix (918 - upstream 90184cf628a9, merged 2026-12-10, not in 6.18.67)
+        run: |
+          P=openwrt/target/linux/airoha/patches-6.18
+          cp patches/918-usbnet-fix-lost-rx-mode-updates.patch "$P/"
+          test -f "$P/918-usbnet-fix-lost-rx-mode-updates.patch"
+          grep -q 'test_and_clear_bit(EVENT_SET_RX_MODE' "$P/918-usbnet-fix-lost-rx-mode-updates.patch"
+          grep -q 'smp_mb__before_atomic' "$P/918-usbnet-fix-lost-rx-mode-updates.patch"
+          patch -p1 --dry-run --forward -d openwrt < "$P/918-usbnet-fix-lost-rx-mode-updates.patch"
+          echo "918 usbnet rx-mode fix staged and dry-run OK"
+
       - name: Apply MF thermal DT fix (bind AN7583 chip-scu thermal provider)
         run: |
           python3 scripts/apply_thermal_fix.py openwrt/target/linux/airoha/dts/an7583.dtsi
@@ -233,7 +243,7 @@ jobs:
                    kmod-usb-storage kmod-fs-ext4 kmod-fs-vfat kmod-fs-exfat kmod-usb-serial block-mount blkid \
                    odhcp6c \
                    kmod-usb-net kmod-usb-net-rtl8152 kmod-usb-net-asix-ax88179 kmod-usb-net-asix \
-                   kmod-usb-net-aqc111 kmod-usb-net-cdc-ether kmod-usb-net-cdc-ncm kmod-usb-net-rndis \
+                   kmod-usb-net-cdc-ether kmod-usb-net-cdc-ncm kmod-usb-net-rndis \
                    kmod-usb-net-dm9601-ether kmod-usb-net-smsc95xx kmod-usb-net-sr9700 \
                    kmod-usb-net-lan78xx kmod-usb-net-ipheth \
                    kmod-usb-net-cdc-eem kmod-usb-net-cdc-subset kmod-usb-net-mcs7830 \
@@ -242,7 +252,7 @@ jobs:
           done
           for p in e2fsprogs kmod-usb-storage-uas odhcpd-ipv6only luci-app-argon-config \
                    kmod-usb-serial-ch341 kmod-usb-serial-cp210x kmod-usb-serial-pl2303 kmod-usb-serial-ftdi \
-                   kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim; do
+                   kmod-usb-net-qmi-wwan kmod-usb-net-cdc-mbim kmod-usb-net-aqc111; do
             if grep -q "^CONFIG_PACKAGE_$p=y" .config; then echo "::error::$p should not be enabled"; exit 1; fi
           done
           grep -q '^CONFIG_KERNEL_SOFTLOCKUP_DETECTOR=y' .config || { echo '::error::CONFIG_KERNEL_SOFTLOCKUP_DETECTOR missing'; exit 1; }
