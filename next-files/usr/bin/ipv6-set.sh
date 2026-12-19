@@ -29,6 +29,10 @@ off)
   uci commit dhcp
   /etc/init.d/network reload
   /etc/init.d/dnsmasq restart
+  # network reload 不会主动移除已存在的 ULA 地址，这里立即清掉（下次启动不会再生成）
+  for a in $(ip -6 -o addr show dev br-lan scope global 2>/dev/null | awk '{print $4}'); do
+    ip -6 addr del "$a" dev br-lan 2>/dev/null
+  done
   echo "IPv6 disabled on LAN/WAN (kernel IPv6 support retained)"
   ;;
 status)
