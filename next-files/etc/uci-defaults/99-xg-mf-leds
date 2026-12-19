@@ -1,0 +1,30 @@
+#!/bin/sh
+# 四个网口 PHY LED：插线即常亮（netdev 仅 link，不随收发闪烁）
+# lan1 = EN8811H 2.5G PHY；lan2-4 = MT7530 交换芯片 PHY
+uci set system.led_lan1=led
+uci set system.led_lan1.name='lan1'
+uci set system.led_lan1.sysfs='1fb00000.system-controller:mdio-bus@c8-mii:0f:green:lan-1'
+uci set system.led_lan1.trigger='netdev'
+uci set system.led_lan1.mode='link'
+uci set system.led_lan1.dev='lan1'
+uci set system.led_lan2=led
+uci set system.led_lan2.name='lan2'
+uci set system.led_lan2.sysfs='mt7530-0:0a:green:lan-2'
+uci set system.led_lan2.trigger='netdev'
+uci set system.led_lan2.mode='link'
+uci set system.led_lan2.dev='lan2'
+uci set system.led_lan3=led
+uci set system.led_lan3.name='lan3'
+uci set system.led_lan3.sysfs='mt7530-0:0b:green:lan-3'
+uci set system.led_lan3.trigger='netdev'
+uci set system.led_lan3.mode='link'
+uci set system.led_lan3.dev='lan3'
+uci set system.led_lan4=led
+uci set system.led_lan4.name='lan4'
+uci set system.led_lan4.sysfs='mt7530-0:0c:green:lan-4'
+uci set system.led_lan4.trigger='netdev'
+uci set system.led_lan4.mode='link'
+uci set system.led_lan4.dev='lan4'
+uci commit system
+/etc/init.d/led restart
+exit 0
