@@ -110,14 +110,20 @@ return baseclass.extend({
 			if (typeof mounts[mi].mount === 'string' && mounts[mi].mount.indexOf('/mnt/') === 0) usbmounts.push(mounts[mi]);
 		var usbstr = '未挂载';
 		if (usbmounts.length) {
-			var uavail = 0, unames = [];
+			var uavail = 0, unames = [], udisks = {};
 			for (var ui = 0; ui < usbmounts.length; ui++) {
 				uavail += (usbmounts[ui].avail || 0);
 				unames.push(usbmounts[ui].mount);
+				var dev = String(usbmounts[ui].device || '').replace(/^\/dev\//, '').replace(/\d+$/, '');
+				udisks[dev || ('x' + ui)] = 1;
 			}
+			var ndisk = Object.keys(udisks).length;
 			var ub = uavail / 1073741824;
 			var usz = (ub >= 1 ? ub.toFixed(1) + ' GiB' : (uavail / 1048576).toFixed(1) + ' MiB');
-			usbstr = '已挂载 ' + unames.length + ' 个：' + unames.join('、') + '（合计 ' + usz + ' 可用）';
+			if (ndisk === 1 && unames.length === 1)
+				usbstr = '已挂载 1 个 U 盘：' + unames[0] + '（' + usz + ' 可用）';
+			else
+				usbstr = '已挂载 ' + ndisk + ' 个 U 盘（' + unames.length + ' 个分区）：' + unames.join('、') + '（合计 ' + usz + ' 可用）';
 		}
 		var fields = [
 			_('Hostname'), boardinfo.hostname,

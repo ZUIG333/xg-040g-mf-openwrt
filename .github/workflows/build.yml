@@ -126,6 +126,7 @@ jobs:
           # 状态页 U 盘挂载检测：匹配 /mnt/* 下任意挂载点（不再写死 /mnt/usb）
           grep -q "usbmounts" openwrt/files/www/luci-static/resources/view/status/include/10_system.js
           grep -q "indexOf('/mnt/')" openwrt/files/www/luci-static/resources/view/status/include/10_system.js
+          grep -q "个 U 盘" openwrt/files/www/luci-static/resources/view/status/include/10_system.js
           cp next-files/usr/share/rpcd/acl.d/luci-mod-status-index.json \
              openwrt/files/usr/share/rpcd/acl.d/luci-mod-status-index.json
           cp next-files/usr/bin/*.sh openwrt/files/usr/bin/
