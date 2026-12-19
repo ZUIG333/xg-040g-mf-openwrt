@@ -34,9 +34,22 @@ next-files/                          状态页 UI + ACL + 5 个监测脚本
 ## 灯光（2026-12-18 用户确认：按 MD 逻辑）
 - `/usr/bin/wan-online-led.sh`（已有）：有默认路由且 ping 通 223.5.5.5 → 点亮 `green:wan-online`，否则灭。
 - `/etc/hotplug.d/iface/99-wan-online-led`：`INTERFACE=wan` 的 ifup/ifupdate/ifdown 时 `sleep 3` 后跑一次。
-- `/etc/crontabs/root`：`*/5 * * * * /usr/bin/wan-online-led.sh`。
-- `/etc/rc.local`：开机跑一次 + crontab 丢失兜底（缺行则补回并 `cron restart`）。MF 看门狗 max 85s 无需 MD 的 20s 降级，故未写 ubus watchdog。
+- `/etc/init.d/wan-online-led`（2026-12-19 起）：procd 常驻循环，每 5 分钟调用一次 `wan-online-led.sh`（替代原 crontab 条目——busybox crond 每次执行都会写一条 `cron.err` 日志，每天 288 条占满日志环）。`/etc/crontabs/root` 不再有活动条目。
+- `/etc/rc.local`：开机跑一次 + 服务未启用时兜底 `enable`。MF 看门狗 max 85s 无需 MD 的 20s 降级，故未写 ubus watchdog。
 - 其它灯（green:wan / red:wan / green:power）不改：power 默认亮，其余 trigger=none（与 MD 一致）。
+
+## 2026-12-19 加固与整理（下版镜像生效；设备端已同步）
+
+- `next-files/etc/uci-defaults/99-xg-mf-harden`：只监听 LAN 侧，缩小暴露面（root 仍为空密码）
+  - dropbear `DirectInterface='lan'`（SO_BINDTODEVICE 绑 br-lan，不再监听 WAN）
+  - uhttpd `listen_http/listen_https` 仅 `192.168.5.1:80/443`（**唯一保留的个人化设置：后台管理地址**）
+  - dnsmasq `notinterface='wan'`（只监听 lo 与 br-lan，不再监听 WAN IP:53）
+- `next-files/etc/uci-defaults/99-xg-mf-openclash-overwrite`：首启给 OpenClash 覆写脚本追加两条 `ruby_edit`
+  - 规则集 `oc-cn-domain` 刷新间隔 12h → 24h
+  - 关闭 mihomo 内置 NTP（`time.apple.com` 在 fake-ip 下解析为 198.18.x.x，每 30 分钟告警 `Sync time failed`；系统 busybox ntpd 已正常同步）
+  - 注意：OpenClash 0.48.002 的覆写安全校验不认 Ruby 3.4 的 `:INTEGER` 节点，数值参数须写成 `'86400'.to_i`
+- `next-files/etc/init.d/wan-online-led` + `99-xg-mf-wanled`：procd 周期检测服务（每 5 分钟），替换 crontab 条目。
+- **隐私**：本仓库不含任何凭据/节点/密码/内网地址；`/etc/openclash` 不编入镜像；刷机后 mihomo 核心与节点配置需自行放置。
 
 ## 与 MD 版的关键差异
 

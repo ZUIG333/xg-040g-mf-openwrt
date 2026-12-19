@@ -1,1 +1,1 @@
-*/5 * * * * /usr/bin/wan-online-led.sh
+# MF: wan-online-led 已改为 procd 服务（/etc/init.d/wan-online-led），不再使用 cron 条目

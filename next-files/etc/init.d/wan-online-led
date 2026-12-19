@@ -1,0 +1,15 @@
+#!/bin/sh /etc/rc.common
+# MF: WAN 在线灯周期检测（每 5 分钟一次，替代 crontab 条目）。
+# 原因：busybox crond 每次执行任务都会写一条 cron.err 日志（"USER root pid ... cmd ..."），
+#       每天 288 条会把日志环占满；改用 procd 常驻循环，逻辑不变——仍然调用
+#       /usr/bin/wan-online-led.sh（仅在线状态变化时才写 LED 和 logger）。
+START=99
+STOP=10
+USE_PROCD=1
+
+start_service() {
+	procd_open_instance
+	procd_set_param command /bin/sh -c 'while true; do /usr/bin/wan-online-led.sh; sleep 300; done'
+	procd_set_param respawn 3600 5 5
+	procd_close_instance
+}

@@ -168,11 +168,34 @@ jobs:
           chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-openclash-apkfix
           sh -n openwrt/files/etc/uci-defaults/99-xg-mf-openclash-apkfix
           grep -q "apk list -I libc" openwrt/files/etc/uci-defaults/99-xg-mf-openclash-apkfix
+          # 首启加固：dropbear 仅绑 lan 接口、uhttpd 仅监听 192.168.5.1、dnsmasq 不监听 wan
+          cp next-files/etc/uci-defaults/99-xg-mf-harden openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          sh -n openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          grep -q "dropbear.main.DirectInterface='lan'" openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          grep -q "listen_http='192.168.5.1:80'" openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          grep -q "listen_https='192.168.5.1:443'" openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          grep -q "notinterface='wan'" openwrt/files/etc/uci-defaults/99-xg-mf-harden
+          # OpenClash 覆写：规则集刷新 12h->24h、关闭 mihomo 内置 NTP（仅首启改包内脚本，不编入 /etc/openclash）
+          cp next-files/etc/uci-defaults/99-xg-mf-openclash-overwrite openwrt/files/etc/uci-defaults/99-xg-mf-openclash-overwrite
+          chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-openclash-overwrite
+          sh -n openwrt/files/etc/uci-defaults/99-xg-mf-openclash-overwrite
+          grep -q "MF-OVERRIDE-20261219" openwrt/files/etc/uci-defaults/99-xg-mf-openclash-overwrite
+          # WAN 在线灯周期检测服务（procd 循环，替代 crontab 条目）
+          mkdir -p openwrt/files/etc/init.d
+          cp next-files/etc/init.d/wan-online-led openwrt/files/etc/init.d/wan-online-led
+          chmod 755 openwrt/files/etc/init.d/wan-online-led
+          sh -n openwrt/files/etc/init.d/wan-online-led
+          grep -q "sleep 300" openwrt/files/etc/init.d/wan-online-led
+          cp next-files/etc/uci-defaults/99-xg-mf-wanled openwrt/files/etc/uci-defaults/99-xg-mf-wanled
+          chmod 755 openwrt/files/etc/uci-defaults/99-xg-mf-wanled
+          sh -n openwrt/files/etc/uci-defaults/99-xg-mf-wanled
+          grep -q "wan-online-led enable" openwrt/files/etc/uci-defaults/99-xg-mf-wanled
           # mihomo 核心不编入固件（刷后单独放 /etc/openclash/core/clash_meta）
           ! test -e openwrt/files/etc/openclash
           find openwrt/files -type f | sort
 
-      - name: Install LED scheduling (MD logic - hotplug + cron every 5min + rc.local fallback)
+      - name: Install LED scheduling (MD logic - hotplug + procd 5min loop + rc.local fallback)
         run: |
           mkdir -p openwrt/files/etc/hotplug.d/iface openwrt/files/etc/crontabs
           cp next-files/etc/hotplug.d/iface/99-wan-online-led openwrt/files/etc/hotplug.d/iface/99-wan-online-led
@@ -185,9 +208,10 @@ jobs:
           sh -n openwrt/files/etc/rc.local
           grep -q 'INTERFACE" = "wan"' openwrt/files/etc/hotplug.d/iface/99-wan-online-led
           grep -q 'wan-online-led.sh' openwrt/files/etc/hotplug.d/iface/99-wan-online-led
-          grep -q '^\*/5 \* \* \* \* /usr/bin/wan-online-led.sh$' openwrt/files/etc/crontabs/root
+          ! grep -q '^[^#]' openwrt/files/etc/crontabs/root
           grep -q 'wan-online-led.sh' openwrt/files/etc/rc.local
-          grep -q 'cron restart' openwrt/files/etc/rc.local
+          grep -q '/etc/init.d/wan-online-led enabled' openwrt/files/etc/rc.local
+          ! grep -q 'cron restart' openwrt/files/etc/rc.local
           ls -l openwrt/files/etc/hotplug.d/iface openwrt/files/etc/crontabs openwrt/files/etc/rc.local
 
       - name: Install feeds

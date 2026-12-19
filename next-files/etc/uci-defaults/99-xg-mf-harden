@@ -1,0 +1,15 @@
+#!/bin/sh
+# MF 首启加固：只监听 LAN 侧，缩小暴露面（root 仍为空密码，不设密码）
+# - dropbear 仅绑定 lan 接口（SO_BINDTODEVICE -> br-lan），不再监听 WAN
+# - uhttpd 仅监听后台管理地址 192.168.5.1 的 80/443
+# - dnsmasq 不监听 wan 接口（except-interface=wan），只留 lo 与 br-lan
+uci -q set dropbear.main.DirectInterface='lan'
+uci -q delete uhttpd.main.listen_http
+uci -q add_list uhttpd.main.listen_http='192.168.5.1:80'
+uci -q delete uhttpd.main.listen_https
+uci -q add_list uhttpd.main.listen_https='192.168.5.1:443'
+uci -q add_list dhcp.@dnsmasq[0].notinterface='wan'
+uci commit dropbear
+uci commit uhttpd
+uci commit dhcp
+exit 0

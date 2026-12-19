@@ -1,0 +1,11 @@
+#!/bin/sh
+# MF: OpenClash 覆写脚本补充（首启写入，幂等）
+# 1) 规则集 oc-cn-domain 刷新间隔 12h -> 24h（降低对 github 的依赖）
+# 2) 关闭 mihomo 内置 NTP：time.apple.com 在 fake-ip 下解析成 198.18.x.x，每 30 分钟报
+#    "Sync time failed" 告警；系统自带 busybox ntpd 已正常同步时间，无需 mihomo 再同步。
+# 说明：mihomo 核心与 /etc/openclash 不编入镜像，本脚本只修改包安装后生成的默认覆写脚本。
+F=/etc/openclash/custom/openclash_custom_overwrite.sh
+[ -f "$F" ] || exit 0
+grep -q 'MF-OVERRIDE-20261219' "$F" && exit 0
+sed -i "/^exit 0\$/i # MF-OVERRIDE-20261219\nruby_edit \"\$CONFIG_FILE\" \"['rule-providers']['oc-cn-domain']['interval']\" \"'86400'.to_i\"\nruby_edit \"\$CONFIG_FILE\" \"['ntp']['enable']\" \"false\"" "$F"
+exit 0

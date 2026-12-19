@@ -1,6 +1,6 @@
 #!/bin/sh
 # OpenClash 0.48.002 启动 Step 2 会执行 `apk list libc`（联网拉包索引）。
-# 在“上游 DNS 把海外域名解析成 fake-ip”的网络里（本机上游 Q30 的 OpenClash 即如此），
+# 在“上游 DNS 把海外域名解析成 fake-ip”的网络里（上游路由器也开了 fake-ip 时即如此），
 # downloads.openwrt.org 会解析到 198.18.x.x 死地址，导致 apk 卡住数分钟、OpenClash 起不来。
 # 改为只查已安装包（apk list -I，0.02s，无需联网），语义等价（只用于判断 libc 是否 mips）。
 INIT=/etc/init.d/openclash

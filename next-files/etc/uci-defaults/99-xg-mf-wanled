@@ -1,0 +1,4 @@
+#!/bin/sh
+# 启用 wan-online-led 周期检测服务（procd 循环，每 5 分钟一次，替代原 crontab 条目）
+[ -x /etc/init.d/wan-online-led ] && /etc/init.d/wan-online-led enable
+exit 0

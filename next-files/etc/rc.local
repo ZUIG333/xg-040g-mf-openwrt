@@ -4,10 +4,10 @@
 # WAN 在线灯：开机先跑一次（与 MD 相同逻辑，ping 223.5.5.5）
 /usr/bin/wan-online-led.sh
 
-# crontab 丢失兜底（断电后 UBIFS 回滚可能清空 /etc/crontabs/root）
-if ! grep -q wan-online-led /etc/crontabs/root 2>/dev/null; then
-  echo '*/5 * * * * /usr/bin/wan-online-led.sh' >> /etc/crontabs/root
-  /etc/init.d/cron restart
+# 周期检测兜底：确保 wan-online-led 服务已启用（procd 循环，每 5 分钟一次；不再用 cron）
+if [ -x /etc/init.d/wan-online-led ] && ! /etc/init.d/wan-online-led enabled; then
+  /etc/init.d/wan-online-led enable
+  /etc/init.d/wan-online-led start
 fi
 
 exit 0
